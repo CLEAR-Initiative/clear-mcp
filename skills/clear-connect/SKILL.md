@@ -61,7 +61,7 @@ on a bridge, it must listen on localhost or a private network only. Say so plain
 the gap for the CLEAR team rather than working around it.
 
 All `npx` routes need **Node 20+** on the agent host's `PATH`. Pin the version
-(`@clear-initiative/mcp@0.5.1`) for a bot, so that upgrades happen deliberately.
+(`@clear-initiative/mcp@0.6.0`) for a bot, so that upgrades happen deliberately.
 
 ## 3. Get the two values
 
@@ -81,7 +81,7 @@ CLEAR_API_URL=https://<clear-api> CLEAR_API_KEY=sk_live_… node <this skill>/sc
 ```
 
 Add `--worker` (with `CLEAR_MCP_WORKER=1`) for a Worker. To test the exact pinned version the bot
-will run, add `-- npx -y @clear-initiative/mcp@0.5.1`. The script checks the environment, pings
+will run, add `-- npx -y @clear-initiative/mcp@0.6.0`. The script checks the environment, pings
 `<URL>/health`, launches the server over stdio as a client would, lists its tools, and calls
 `clear_whoami` and one content read. Each failure prints a `fix:` line, and the script exits 1:
 
