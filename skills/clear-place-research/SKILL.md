@@ -1,6 +1,6 @@
 ---
 name: clear-place-research
-description: Drain clear-api's place_name.locate.web Tasks as the place research Worker. Claim one Task, read the posts that name an unresolved place, search CLEAR's locations, OpenStreetMap, the OCHA and IOM settlement lists, ACLED and then the web, and complete the Task with a place proposal (a point with its sources, or "not found", or "not a place"). Use only in a Worker process where clear_whoami reports workerEnabled (CLEAR_MCP_WORKER=1 with a worker-role key), typically a scheduled routine; never from an analyst's or developer's client.
+description: Drain clear-api's place_name.locate.web Tasks as the place research Worker. Claim one Task, read the posts that name an unresolved place, search CLEAR's locations, CLEAR's knowledge base, OpenStreetMap, the OCHA and IOM settlement lists, ACLED and then the web, and complete the Task with a place proposal (a point with its sources, or "not found", or "not a place"). Use only in a Worker process where clear_whoami reports workerEnabled (CLEAR_MCP_WORKER=1 with a worker-role key), typically a scheduled routine; never from an analyst's or developer's client.
 ---
 
 # Place research Worker
@@ -16,7 +16,7 @@ suggestion and accepts it, corrects it or ignores it.
 **You only propose.** You never resolve a name, never write an alias and never move a
 Signal. Your only write is the Task that you hold.
 
-Version: `clear-place-research-web@0.1.0`. Send it as `methodVersion` on each completion.
+Version: `clear-place-research-web@0.2.0`. Send it as `methodVersion` on each completion.
 
 ## Terms
 
@@ -112,16 +112,31 @@ more step to look for a second source.
    `stateLocationId` is null, leave `withinLocationId` out: the tool refuses `null`. This index
    has states and districts only. A match tells you that the name is a district or a
    state, or gives you the district to search in. It does not give you a village.
-2. **OpenStreetMap.** Search the web for the name with the state and the country, and with
+2. **CLEAR's knowledge base.** The reports that CLEAR has read (ReliefWeb situation
+   reports, DTM snapshots, NGO updates) frequently name camps, villages and neighbourhoods
+   that the gazetteer lacks, and say where they are ("Dummah camp near Nyala", "west of
+   Nyala town"). Get the country's id with `clear_find_location(query: <country name>,
+   level: 0)`. Then call `clear_search_knowledge_base(query: <name>, countryLocationId:
+   <that id>, limit: 10)`, then with the Arabic spelling, then with the spelling changes
+   in item 6 below and the kind of place the posts give ("<name> camp"). The search always
+   returns passages, because it also matches by meaning: a passage counts only when its
+   text names the place, in some spelling. Write in `searched` the number of passages that
+   name it, not the number returned. From each such passage, take the other places, the
+   locality, the kind of place and the spellings, and use them in the steps that follow.
+   A passage with a `sourceUrl` is a source: quote its text verbatim and cite the
+   `sourceUrl`. It counts for the coordinates only when its text states them. A passage
+   with an empty `sourceUrl` is one of CLEAR's own events: use it as context, and do not
+   cite it.
+3. **OpenStreetMap.** Search the web for the name with the state and the country, and with
    `openstreetmap.org` or `nominatim` in the query. Open the OpenStreetMap page of the
    place. It gives the coordinates and the administrative area.
-3. **OCHA and IOM settlement lists on HDX.** Search for the name with
+4. **OCHA and IOM settlement lists on HDX.** Search for the name with
    `site:data.humdata.org`, and with "settlements", "populated places", "P-code" or "DTM
    site" and the country. These lists give villages and displacement sites with
    coordinates and the district.
-4. **ACLED locations.** Search for the name with "ACLED" and the country. ACLED event
+5. **ACLED locations.** Search for the name with "ACLED" and the country. ACLED event
    pages and the reports that cite them give a location name with coordinates.
-5. **News and the open web.** Search for the Arabic spelling in quotes, then for the Latin
+6. **News and the open web.** Search for the Arabic spelling in quotes, then for the Latin
    spellings, each with the state name. Use the other places from step 3 ("south of
    Damazin"). Try common transliteration changes: `Um` / `Umm` / `Om`, `El` / `Al` / `Ed`,
    `-a` / `-ah`, single and double consonants, `g` / `j` / `q`.
@@ -167,7 +182,7 @@ clear_complete_task(
             candidates: [{ name, latitude?, longitude?, url, whyNot? }...],
             notes },
   place: <one of the three forms below>,
-  methodVersion: "clear-place-research-web@0.1.0"
+  methodVersion: "clear-place-research-web@0.2.0"
 )
 ```
 
