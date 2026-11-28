@@ -92,6 +92,13 @@ describe("clear_complete_task with a place proposal", () => {
     expect(req!.query).not.toMatch(/place|PlaceProposalInput/);
   });
 
+  it("accepts high confidence with two sources", async () => {
+    seam = await connect({ env: WORKER_ENV, fixtures: { ClearCompletePlaceTask: { data: { completeTask: completed("found") } } } });
+    const place = { ...FOUND, confidence: "high", sources: [...FOUND.sources, { url: "https://www.openstreetmap.org/node/1", quote: "Um Dabakir" }] };
+    expect((await call({ place, methodVersion: METHOD })).isError).toBeFalsy();
+    expect(seam.requests[0]!.variables).toMatchObject({ place });
+  });
+
   it("sends not_found and not_a_place with the reason and no point", async () => {
     for (const outcome of ["not_found", "not_a_place"]) {
       seam = await connect({ env: WORKER_ENV, fixtures: { ClearCompletePlaceTask: { data: { completeTask: completed(outcome) } } } });
@@ -133,6 +140,11 @@ describe("clear_complete_task with a place proposal", () => {
       { place: { ...FOUND, sources: [{ ...source, url: "ftp://example.test/x" }] }, methodVersion: METHOD },
       { place: { ...FOUND, sources: [{ ...source, url: "data.humdata.org/x" }] }, methodVersion: METHOD },
       { place: { ...FOUND, sources: [{ ...source, quote: "  " }] }, methodVersion: METHOD },
+      // A URL that the parser would repair is not sent as written.
+      { place: { ...FOUND, sources: [{ ...source, url: "https:data.humdata.org/x" }] }, methodVersion: METHOD },
+      // `high` needs two sources, by URL.
+      { place: { ...FOUND, confidence: "high" }, methodVersion: METHOD },
+      { place: { ...FOUND, confidence: "high", sources: [source, { ...source, quote: "again" }] }, methodVersion: METHOD },
       // The limits: 20 sources, a 2000-character reason.
       { place: { ...FOUND, sources: Array.from({ length: 21 }, (_, i) => ({ ...source, url: `https://example.test/${i}` })) }, methodVersion: METHOD },
       { place: { ...FOUND, reason: "x".repeat(2001) }, methodVersion: METHOD },

@@ -108,7 +108,8 @@ Stop at the first step that gives a result that passes the rules in step 6. Then
 more step to look for a second source.
 
 1. **CLEAR's own locations.** `clear_find_location(query: <name>, withinLocationId:
-   <stateLocationId>)`, then with the Arabic spelling, then without the state. This index
+   <stateLocationId>)`, then with the Arabic spelling, then without the state. When
+   `stateLocationId` is null, leave `withinLocationId` out: the tool refuses `null`. This index
    has states and districts only. A match tells you that the name is a district or a
    state, or gives you the district to search in. It does not give you a village.
 2. **OpenStreetMap.** Search the web for the name with the state and the country, and with
@@ -142,7 +143,8 @@ results. Include the searches that found nothing.
   the posts fit it better.
 - **Confidence:**
   - `high`: two independent sources agree on the place, at least one gives the
-    coordinates, and the place agrees with the posts.
+    coordinates, and the place agrees with the posts. Send both sources: the tool refuses
+    `high` with fewer than two URLs.
   - `medium`: one source gives the coordinates, and the place agrees with the posts.
   - `low`: one source gives the coordinates, but the name or the area agrees only in part
     (a different spelling, a neighbouring district).

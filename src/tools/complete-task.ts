@@ -104,6 +104,9 @@ export const CASE_METRICS = [
 export const CASE_LIMITS = { cases: 50, figures: 20, url: 2048, quote: 4000, label: 500, hazard: 20 } as const;
 
 const isHttpUrl = (value: string): boolean => {
+  // `new URL` repairs "https:example.test/x" into a valid URL, but the string
+  // is sent as written: require the authority in the string itself.
+  if (!/^https?:\/\//i.test(value)) return false;
   try {
     const { protocol } = new URL(value);
     return protocol === "http:" || protocol === "https:";
@@ -210,7 +213,7 @@ export const placeProposalInput = z
     latitude: z.number().min(-90).max(90).optional().describe("With `found` only. Decimal degrees, from a source or from a mapped place a source names."),
     longitude: z.number().min(-180).max(180).optional().describe("With `found` only. Decimal degrees."),
     nameFound: z.string().trim().min(1).max(PLACE_LIMITS.name).optional().describe("With `found` only: the place's name as the sources give it."),
-    confidence: z.enum(PLACE_CONFIDENCES).optional().describe("With `found` only. `high` needs two sources that agree."),
+    confidence: z.enum(PLACE_CONFIDENCES).optional().describe("With `found` only. `high` needs two sources (two URLs) that agree."),
     reason: z.string().trim().min(1).max(PLACE_LIMITS.reason).describe("Why this result, in one or two sentences a decider can check."),
     sources: z
       .array(placeSourceInput)
@@ -226,6 +229,11 @@ export const placeProposalInput = z
       }
       if (!place.sources?.length) {
         ctx.addIssue({ code: "custom", path: ["sources"], message: "outcome `found` needs one or more sources" });
+      }
+      // A count is the least that can be checked here: that the sources
+      // agree is the Worker's judgement and the decider's to verify.
+      if (place.confidence === "high" && new Set(place.sources?.map((s) => s.url)).size < 2) {
+        ctx.addIssue({ code: "custom", path: ["confidence"], message: "`high` needs two sources; with one source use `medium` or `low`" });
       }
     } else {
       for (const field of pointFields) {
