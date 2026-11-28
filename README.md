@@ -26,11 +26,11 @@ install route, writes its config, runs the smoke test and reports back:
 Connect yourself to CLEAR's humanitarian data through the clear-mcp MCP server.
 
 Follow the clear-connect setup skill exactly. Fetch and read these first:
-- https://unpkg.com/@clear-initiative/mcp@0.5.1/skills/clear-connect/SKILL.md
-- https://unpkg.com/@clear-initiative/mcp@0.5.1/skills/clear-connect/references/clients.md
-- https://unpkg.com/@clear-initiative/mcp@0.5.1/skills/clear-connect/scripts/smoke.mjs  (the smoke test: save it and run it with node)
-The other skills it mentions are at https://unpkg.com/@clear-initiative/mcp@0.5.1/skills/<name>/SKILL.md.
-Use this one version everywhere: run the server as @clear-initiative/mcp@0.5.1, and run the smoke test against it with `-- npx -y @clear-initiative/mcp@0.5.1`.
+- https://unpkg.com/@clear-initiative/mcp@0.6.0/skills/clear-connect/SKILL.md
+- https://unpkg.com/@clear-initiative/mcp@0.6.0/skills/clear-connect/references/clients.md
+- https://unpkg.com/@clear-initiative/mcp@0.6.0/skills/clear-connect/scripts/smoke.mjs  (the smoke test: save it and run it with node)
+The other skills it mentions are at https://unpkg.com/@clear-initiative/mcp@0.6.0/skills/<name>/SKILL.md.
+Use this one version everywhere: run the server as @clear-initiative/mcp@0.6.0, and run the smoke test against it with `-- npx -y @clear-initiative/mcp@0.6.0`.
 
 CLEAR API URL: <clear-api URL>
 API key: read it from the CLEAR_API_KEY environment variable. Never print, log or commit it. If it is not set, stop and ask me to set it; do not ask me to paste it into this chat.
@@ -123,7 +123,7 @@ Windsurf, …):
 }
 ```
 
-Pin a version (`@clear-initiative/mcp@0.5.1`) if you want upgrades to be deliberate. This is also
+Pin a version (`@clear-initiative/mcp@0.6.0`) if you want upgrades to be deliberate. This is also
 the route for the developer [escape hatch](#developer-escape-hatch): add
 `-e CLEAR_MCP_RAW_GRAPHQL=1`. The plugin and the extension deliberately cannot switch it on.
 
@@ -286,11 +286,14 @@ source URL, verbatim quote, date, place, hazard, outcome figures on the seven me
 the CLEAR Event it matches) plus `methodVersion` — or `cases: []` when nothing was found — each
 reviewed by an analyst on its own as a proposed signal (a CaseProposal, clear-api V4);
 `clear_rejected_case_urls` lists the URLs already rejected for an Event so a Worker never
-proposes them again. Any other kind completes with `result` only. The process must run with a key of clear-api's
+proposes them again. A `place_name.locate.web` Task completes with `place` (a point with its sources, or
+`not_found` / `not_a_place` with the reason) plus `methodVersion`; a decider uses or ignores the
+place proposal. Any other kind completes with `result` only. The process must run with a key of clear-api's
 narrow `worker` role (`scripts/create-worker-user.ts` there), which clear-api confines to reading
 content and writing Tasks it holds and the cases in state `proposed` that a named
 analyst must accept — for the key itself, not only through these tools (ADR-0010). The
-`clear-impact-prior` skill is the web Worker's procedure. Never set the flag for an analyst's or developer's
+`clear-impact-prior` skill is the web Worker's procedure; `clear-place-research` is the place research
+Worker's. Never set the flag for an analyst's or developer's
 client; no install channel does. `clear_whoami` reports it as `workerEnabled`.
 
 All Curated tools are read-only. Every result is JSON, both as a text block and as `structuredContent`.

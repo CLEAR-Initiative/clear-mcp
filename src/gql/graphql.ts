@@ -37,6 +37,11 @@ export type AlertsPageInput = {
    * its descendants).
    */
   locationId?: string | null | undefined;
+  /**
+   * Like `locationId`, for several locations: keeps alerts whose event
+   * sits under any of them or under `locationId`. An empty list is no filter.
+   */
+  locationIds?: Array<string> | null | undefined;
   /** Zero-based row offset. Default 0. */
   offset?: number | null | undefined;
   orderBy?: AlertOrderBy | null | undefined;
@@ -125,6 +130,11 @@ export type EntityStatsInput = {
   groupBy?: StatsGroupBy | null | undefined;
   includeDummy?: boolean | null | undefined;
   locationId?: string | null | undefined;
+  /**
+   * Like `locationId`, for several locations: keeps rows under any of
+   * them or under `locationId`. An empty list is no filter.
+   */
+  locationIds?: Array<string> | null | undefined;
   severityMax?: number | null | undefined;
   severityMin?: number | null | undefined;
   teamId?: string | null | undefined;
@@ -150,6 +160,11 @@ export type EventsPageInput = {
   includeDummy?: boolean | null | undefined;
   limit?: number | null | undefined;
   locationId?: string | null | undefined;
+  /**
+   * Like `locationId`, for several locations: keeps rows under any of
+   * them or under `locationId`. An empty list is no filter.
+   */
+  locationIds?: Array<string> | null | undefined;
   offset?: number | null | undefined;
   orderBy?: EventOrderBy | null | undefined;
   severityMax?: number | null | undefined;
@@ -164,6 +179,14 @@ export type EventsPageInput = {
  * inclusive intersection. Leave a field null to skip that filter.
  */
 export type KnowledgebaseFilters = {
+  /**
+   * Ranking HINT, not an exclusion: give this team's own uploaded documents
+   * (`team_id` match) more weight by promoting them a few ranks in the TOPICAL
+   * fusion — the shared corpus is still searched and returned. Set by the
+   * analysis generator to the team whose analysis is being generated so its
+   * uploads carry extra weight; ordinary search omits it. Report tier only.
+   */
+  boostTeamUploadsId?: string | number | null | undefined;
   /**
    * Scope to one country: keep only chunks tagged with a location in this
    * A0's subtree (itself or any descendant admin unit). Chunk locations are
@@ -183,12 +206,72 @@ export type KnowledgebaseFilters = {
   currentEmbeddingModelOnly?: boolean | null | undefined;
   /** Match rows tagged with ANY of these event-type tags. */
   eventTypes?: Array<string> | null | undefined;
+  /**
+   * Infographic search (Cap 2): keep only figure-transcription chunks
+   * (those with a `figureS3Key`). Combine with a topical `query` to find
+   * the charts/maps/tables most relevant to a question, then read
+   * `figureImageUrl` on each hit for the cropped image. Only affects the
+   * `report` tier — the `incident` tier has no figures. Default false.
+   */
+  figuresOnly?: boolean | null | undefined;
   /** Match rows tagged with ANY of these `locations.id` values. */
   locationIds?: Array<string> | null | undefined;
   /** Match rows tagged with ANY of these SAF sectors. */
   needSectors?: Array<string> | null | undefined;
+  /**
+   * Team-scoped reads (Cap 1): return only documents uploaded on behalf of
+   * this team (`team_id` match). Set only on team uploads, so this EXCLUDES the
+   * shared ReliefWeb corpus — use it to show a team just its own uploads.
+   * Report tier only. Omit to search everything the reader may see.
+   */
+  teamId?: string | number | null | undefined;
   /** Match rows whose extracted event window overlaps this range. */
   timeRange?: DateRangeInput | null | undefined;
+};
+
+/** How sure the Worker is of a `found` proposal. */
+export type PlaceProposalConfidence =
+  | 'high'
+  | 'low'
+  | 'medium';
+
+/**
+ * The place proposal a Worker sends when it completes a
+ * `place_name.locate.web` Task. `found` needs `latitude`,
+ * `longitude`, `nameFound`, `confidence` and one or more
+ * `sources`. `not_found` and `not_a_place` need the `reason` and
+ * take no point, no name and no confidence.
+ */
+export type PlaceProposalInput = {
+  /** With `found`. */
+  confidence?: PlaceProposalConfidence | null | undefined;
+  /** With `found`: must be inside the country of the place name. */
+  latitude?: number | null | undefined;
+  longitude?: number | null | undefined;
+  /** With `found`: the name of the place as the sources give it. */
+  nameFound?: string | null | undefined;
+  outcome: PlaceProposalOutcome;
+  /** Why this result. At most 2000 characters. */
+  reason: string;
+  /** At most 20. Required with `found`. */
+  sources?: Array<PlaceProposalSourceInput> | null | undefined;
+};
+
+/** What a place research Task found. */
+export type PlaceProposalOutcome =
+  /** The Worker found the place. The proposal has a point. */
+  | 'found'
+  /** The spelling does not name a place. */
+  | 'not_a_place'
+  /** The Worker did not find the place. */
+  | 'not_found';
+
+/** One source a Worker cites for a place proposal. */
+export type PlaceProposalSourceInput = {
+  /** The source's own words, verbatim. */
+  quote: string;
+  /** Absolute http(s) URL. */
+  url: string;
 };
 
 export type SignalOrderBy =
@@ -200,12 +283,15 @@ export type SignalOrderBy =
   | 'SEVERITY_DESC';
 
 /**
- * Durable processing status for the Dagster event-driven drain.
- * NEW = ingested, awaiting downstream processing; PROCESSED = classify→group→
- * alert done; FAILED = terminal failure.
+ * Durable processing status for the Dagster event-driven drain (pending
+ * work only; see `retracted`). NEW = awaiting first grouping; PROCESSED =
+ * classify→group→alert done; FAILED = terminal failure; NEEDS_RECOMPUTE =
+ * grouped, then changed (content revision or retraction flip), so its events
+ * must be re-aggregated from their live members.
  */
 export type SignalStatus =
   | 'FAILED'
+  | 'NEEDS_RECOMPUTE'
   | 'NEW'
   | 'PROCESSED';
 
@@ -215,11 +301,16 @@ export type SignalsPageInput = {
   includeDummy?: boolean | null | undefined;
   limit?: number | null | undefined;
   locationId?: string | null | undefined;
+  /**
+   * Like `locationId`, for several locations: keeps rows under any of
+   * them or under `locationId`. An empty list is no filter.
+   */
+  locationIds?: Array<string> | null | undefined;
   offset?: number | null | undefined;
   orderBy?: SignalOrderBy | null | undefined;
   severityMax?: number | null | undefined;
   severityMin?: number | null | undefined;
-  /** Restrict to signals whose source name is in this list (e.g. ["acled","dataminr"]). */
+  /** Restrict to signals whose source name is in this list (e.g. ["acled","gdacs"]). */
   sourceNames?: Array<string> | null | undefined;
   teamId?: string | null | undefined;
   to?: string | null | undefined;
@@ -298,6 +389,18 @@ export type ClearCompleteTaskMutationVariables = Exact<{
 
 
 export type ClearCompleteTaskMutation = { completeTask: { id: string, kind: string, subjectType: string, subjectId: string, payload: unknown, status: TaskStatus, leaseToken: string | null, leaseExpiresAt: string | null, attempts: number, maxAttempts: number, cancelRequestedAt: string | null, outcome: string | null, lastError: string | null, completedAt: string | null } };
+
+export type ClearCompletePlaceTaskMutationVariables = Exact<{
+  id: string;
+  leaseToken: string;
+  result: unknown;
+  usage?: TaskUsageInput | null | undefined;
+  place: PlaceProposalInput;
+  methodVersion: string;
+}>;
+
+
+export type ClearCompletePlaceTaskMutation = { completeTask: { id: string, kind: string, subjectType: string, subjectId: string, payload: unknown, status: TaskStatus, leaseToken: string | null, leaseExpiresAt: string | null, attempts: number, maxAttempts: number, cancelRequestedAt: string | null, outcome: string | null, lastError: string | null, completedAt: string | null } };
 
 export type ClearCountQueryVariables = Exact<{
   input: EntityStatsInput;
@@ -563,6 +666,33 @@ export const ClearCompleteTaskDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<ClearCompleteTaskMutation, ClearCompleteTaskMutationVariables>;
+export const ClearCompletePlaceTaskDocument = new TypedDocumentString(`
+    mutation ClearCompletePlaceTask($id: String!, $leaseToken: String!, $result: JSON!, $usage: TaskUsageInput, $place: PlaceProposalInput!, $methodVersion: String!) {
+  completeTask(
+    id: $id
+    leaseToken: $leaseToken
+    result: $result
+    usage: $usage
+    place: $place
+    methodVersion: $methodVersion
+  ) {
+    id
+    kind
+    subjectType
+    subjectId
+    payload
+    status
+    leaseToken
+    leaseExpiresAt
+    attempts
+    maxAttempts
+    cancelRequestedAt
+    outcome
+    lastError
+    completedAt
+  }
+}
+    `) as unknown as TypedDocumentString<ClearCompletePlaceTaskMutation, ClearCompletePlaceTaskMutationVariables>;
 export const ClearCountDocument = new TypedDocumentString(`
     query ClearCount($input: EntityStatsInput!) {
   entityStats(input: $input) {

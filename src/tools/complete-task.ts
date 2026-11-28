@@ -40,6 +40,48 @@ export const COMPLETE_TASK_DOCUMENT = graphql(/* GraphQL */ `
   }
 `);
 
+/**
+ * The completion of a `place_name.locate.web` Task. A document of its own:
+ * GraphQL rejects a document that declares a variable of an unknown type,
+ * also when the variable is never sent. With `$place` in the document above,
+ * every completion would fail against a clear-api that does not have
+ * `PlaceProposalInput` yet. This one is sent only with a `place`.
+ */
+export const COMPLETE_PLACE_TASK_DOCUMENT = graphql(/* GraphQL */ `
+  mutation ClearCompletePlaceTask(
+    $id: String!
+    $leaseToken: String!
+    $result: JSON!
+    $usage: TaskUsageInput
+    $place: PlaceProposalInput!
+    $methodVersion: String!
+  ) {
+    completeTask(
+      id: $id
+      leaseToken: $leaseToken
+      result: $result
+      usage: $usage
+      place: $place
+      methodVersion: $methodVersion
+    ) {
+      id
+      kind
+      subjectType
+      subjectId
+      payload
+      status
+      leaseToken
+      leaseExpiresAt
+      attempts
+      maxAttempts
+      cancelRequestedAt
+      outcome
+      lastError
+      completedAt
+    }
+  }
+`);
+
 /** A full RFC 3339 date-time, the only form clear-api's DateTime scalar (passed to
  *  Prisma unparsed) accepts; anything else — a date-only "2020-01-01", "March 2020",
  *  an impossible "2020-02-30" — must fail here as BAD_USER_INPUT rather than deep
@@ -62,6 +104,9 @@ export const CASE_METRICS = [
 export const CASE_LIMITS = { cases: 50, figures: 20, url: 2048, quote: 4000, label: 500, hazard: 20 } as const;
 
 const isHttpUrl = (value: string): boolean => {
+  // `new URL` repairs "https:example.test/x" into a valid URL, but the string
+  // is sent as written: require the authority in the string itself.
+  if (!/^https?:\/\//i.test(value)) return false;
   try {
     const { protocol } = new URL(value);
     return protocol === "http:" || protocol === "https:";
@@ -129,6 +174,76 @@ export const caseProposalInput = z.object({
     ),
 });
 
+/** clear-api's outcomes and confidence levels of a place proposal (`src/services/place-research.ts`). */
+export const PLACE_OUTCOMES = ["found", "not_found", "not_a_place"] as const;
+export const PLACE_CONFIDENCES = ["high", "medium", "low"] as const;
+
+/** clear-api's limits on a place proposal, checked here so a malformed one fails before the network. */
+export const PLACE_LIMITS = { sources: 20, url: 2048, quote: 4000, reason: 2000, name: 500 } as const;
+
+/** One source of a place proposal: clear-api's `PlaceProposalSourceInput`. */
+export const placeSourceInput = z.object({
+  url: z
+    .string()
+    .trim()
+    .min(1)
+    .max(PLACE_LIMITS.url)
+    .refine(isHttpUrl, { message: "must be an absolute http(s) URL" })
+    .describe("The page you opened and quote from."),
+  quote: z
+    .string()
+    .trim()
+    .min(1)
+    .max(PLACE_LIMITS.quote)
+    .describe("The source's own words, verbatim: never a paraphrase or a search snippet."),
+});
+
+/**
+ * The place proposal of a `place_name.locate.web` Task: clear-api's
+ * `PlaceProposalInput`. `found` has a point, the name found, a confidence
+ * and one or more sources. `not_found` and `not_a_place` have the reason
+ * only (sources are optional). What needs the database, the country check
+ * on the point, is clear-api's.
+ */
+export const placeProposalInput = z
+  .object({
+    outcome: z
+      .enum(PLACE_OUTCOMES)
+      .describe("`found`: you can place it. `not_found`: the sources do not place it, or do not agree. `not_a_place`: the words name no place."),
+    latitude: z.number().min(-90).max(90).optional().describe("With `found` only. Decimal degrees, from a source or from a mapped place a source names."),
+    longitude: z.number().min(-180).max(180).optional().describe("With `found` only. Decimal degrees."),
+    nameFound: z.string().trim().min(1).max(PLACE_LIMITS.name).optional().describe("With `found` only: the place's name as the sources give it."),
+    confidence: z.enum(PLACE_CONFIDENCES).optional().describe("With `found` only. `high` needs two sources (two URLs) that agree."),
+    reason: z.string().trim().min(1).max(PLACE_LIMITS.reason).describe("Why this result, in one or two sentences a decider can check."),
+    sources: z
+      .array(placeSourceInput)
+      .max(PLACE_LIMITS.sources)
+      .optional()
+      .describe("Required with `found`: one or more. Optional otherwise: what you read."),
+  })
+  .superRefine((place, ctx) => {
+    const pointFields = ["latitude", "longitude", "nameFound", "confidence"] as const;
+    if (place.outcome === "found") {
+      for (const field of pointFields) {
+        if (place[field] === undefined) ctx.addIssue({ code: "custom", path: [field], message: "required with outcome `found`" });
+      }
+      if (!place.sources?.length) {
+        ctx.addIssue({ code: "custom", path: ["sources"], message: "outcome `found` needs one or more sources" });
+      }
+      // A count is the least that can be checked here: that the sources
+      // agree is the Worker's judgement and the decider's to verify.
+      if (place.confidence === "high" && new Set(place.sources?.map((s) => s.url)).size < 2) {
+        ctx.addIssue({ code: "custom", path: ["confidence"], message: "`high` needs two sources; with one source use `medium` or `low`" });
+      }
+    } else {
+      for (const field of pointFields) {
+        if (place[field] !== undefined) {
+          ctx.addIssue({ code: "custom", path: [field], message: `not accepted with outcome \`${place.outcome}\`` });
+        }
+      }
+    }
+  });
+
 export const taskUsageInput = z.object({
   model: z.string().min(1).describe("The model id the work ran on."),
   inputTokens: z.number().int().nonnegative(),
@@ -144,7 +259,12 @@ export const completeTaskTool = defineTool({
     "incident, each with its source, verbatim quote, figures and matched CLEAR Event) and " +
     "`methodVersion`; each case is stored as a `proposed` CaseProposal (a proposed signal) that a " +
     "named analyst accepts or rejects on its own; `cases: []` or no `cases` at all records " +
-    "`no_prior_found` when you found nothing. Any other kind completes with `result` only. " +
+    "`no_prior_found` when you found nothing. For a `place_name.locate.web` Task pass `place` " +
+    "(`found` with a point, the name found, a confidence and sources; or `not_found` / " +
+    "`not_a_place` with the reason) and `methodVersion`; it is stored as a place proposal that " +
+    "a named decider uses or ignores. clear-api refuses a point outside the country of the " +
+    "place name (BAD_USER_INPUT, `POINT_OUTSIDE_COUNTRY`): the Task stays LEASED, so correct " +
+    "the point and complete again, or answer `not_found`. Any other kind completes with `result` only. " +
     "Report `usage` when you can. clear-api validates " +
     "each case against the Event (hazard among its types, country, horizon, matched Event) " +
     "and answers BAD_USER_INPUT naming the bad field — fix the case and complete again, " +
@@ -163,14 +283,26 @@ export const completeTaskTool = defineTool({
         .max(CASE_LIMITS.cases)
         .optional()
         .describe("For an `event.impact_prior.web` Task: one entry per historical case; `[]` (or omitting it) records `no_prior_found`."),
+      place: placeProposalInput
+        .optional()
+        .describe("For a `place_name.locate.web` Task, and required for it: the place proposal. Refused for every other kind."),
       methodVersion: z
         .string()
         .trim()
         .min(1)
         .optional()
-        .describe("The skill's version string that produced `cases`, e.g. `clear-impact-prior-web@0.5.0`. Required with a non-empty `cases`."),
+        .describe(
+          "The skill's version string that produced `cases` or `place`, e.g. `clear-impact-prior-web@0.5.0` or " +
+            "`clear-place-research-web@0.1.0`. Required with a non-empty `cases` and with `place`.",
+        ),
     })
     .superRefine((input, ctx) => {
+      if (input.place && input.cases !== undefined) {
+        ctx.addIssue({ code: "custom", path: ["place"], message: "a Task completes with `cases` or with `place`, never both" });
+      }
+      if (input.place && input.methodVersion === undefined) {
+        ctx.addIssue({ code: "custom", path: ["methodVersion"], message: "required with place" });
+      }
       if (input.cases?.length && input.methodVersion === undefined) {
         ctx.addIssue({ code: "custom", path: ["methodVersion"], message: "required with cases" });
       }
@@ -185,6 +317,21 @@ export const completeTaskTool = defineTool({
   output: z.object({ task: taskItem }),
   annotations: WRITE_ANNOTATIONS,
   async run(input, ctx) {
+    if (input.place) {
+      const placed = await ctx.upstream.request({
+        document: COMPLETE_PLACE_TASK_DOCUMENT,
+        variables: {
+          ...compact({ id: input.id, leaseToken: input.leaseToken, result: input.result, usage: input.usage }),
+          place: input.place,
+          // The input check above requires it with a place.
+          methodVersion: input.methodVersion ?? "",
+        },
+        toolName: ctx.toolName,
+        signal: ctx.signal,
+      });
+      if (!placed.ok) return fail(placed.error);
+      return ok({ task: toTaskItem(placed.data.completeTask) });
+    }
     const res = await ctx.upstream.request({
       document: COMPLETE_TASK_DOCUMENT,
       variables: compact({

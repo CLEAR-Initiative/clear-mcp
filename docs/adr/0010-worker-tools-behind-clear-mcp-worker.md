@@ -112,3 +112,32 @@ once that removal ships; clear-mcp drops it first. An `event.impact_prior.web` T
 `cases` + `methodVersion` (or an empty list / nothing when nothing was found); any other kind
 completes with `result` only. Breaking for a caller that still sent `impactPrior`, hence 0.5.0.
 Method version `clear-impact-prior-web@0.5.0`.
+
+## Amendment (0.6.0, 2026-11-28): a place proposal
+
+clear-api has a second Task kind, `place_name.locate.web` (its ADR-0010 and ADR-0019 amendments,
+decision D-0296, Exponential #1722). A Worker researches one unresolved place name and completes
+the Task with a **place proposal**: a point with its sources, or `not_found`, or `not_a_place`.
+A decider uses or ignores the proposal. The Worker never resolves a name.
+
+- `clear_complete_task` gains a `place` input. It is the same mutation, so the set of writes that
+  clear-mcp can send does not grow. There is no new tool: `tests/tool-listing.test.ts` is
+  unchanged.
+- The tool checks locally what clear-api checks without a database: the outcome, the coordinate
+  ranges, the URL form, the limits, and that `found` has a point, a name, a confidence and a
+  source. clear-api alone checks that the point is inside the country of the place name
+  (`POINT_OUTSIDE_COUNTRY`); the Task stays LEASED after that refusal.
+- A completion has `cases` or `place`, never both. `methodVersion` is required with `place`.
+- A place completion has a document of its own, `ClearCompletePlaceTask`, which declares
+  `$place: PlaceProposalInput!`. The first document, `ClearCompleteTask`, does not change.
+  GraphQL rejects a document that declares a variable of an unknown type, also when the variable
+  is never sent. With one shared document, this release would fail every completion against a
+  clear-api that does not have the type yet (prod, on 28 Nov 2026), also an
+  `event.impact_prior.web` completion. With two documents, only a place completion needs the new
+  clear-api, so the release order does not block the web Worker.
+- The `worker` role cannot read the Places queue, so no tool reads it. The Task payload carries
+  the name, the Arabic name, the country, the state and up to 10 Signal ids; the Worker reads the
+  Signals with `clear_get_signal`.
+- The skill `clear-place-research` states the procedure. Method version
+  `clear-place-research-web@0.1.0`.
+- `schema.graphql` is refreshed from clear-api dev.
