@@ -11,6 +11,7 @@ These are the defaults every CLI command in this repo should target.
 
 - **Workspace**: `clear`
 - **Product**: `clear`
+- **Label rubric**: Exponential page `cmx1xdbcr000wl208qi4ft6ou` ([CLEAR label rubric](https://www.exponential.im/w/clear/pages/cmx1xdbcr000wl208qi4ft6ou)). Give every new ticket the labels it asks for.
 - **Default feature**: `cmty5pgfd0003jz04pfoyibx0` (CLEAR MCP server) — pass `--feature cmty5pgfd0003jz04pfoyibx0` when creating tickets for this repo.
 
 `exponential workspaces set-default clear` is set on the local CLI, so `--workspace` can be omitted in most commands. `--product` is always required.
