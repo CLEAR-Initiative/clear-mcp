@@ -34,6 +34,13 @@ export interface Config {
    * library never offers them).
    */
   worker?: boolean;
+  /**
+   * `CLEAR_MCP_FEEDBACK=1` registers the Feedback tools (`clear_list_feedback`).
+   * Off by default and never set by an install channel: clear-api serves
+   * feedback only to an `admin` Caller whose key holds `feedback:read`.
+   * Optional so a Tool library Consumer's `Config` is unchanged.
+   */
+  feedback?: boolean;
   logLevel: LogLevel;
 }
 
@@ -45,6 +52,7 @@ const envSchema = z.object({
   CLEAR_MCP_LOCALE: z.enum(SUPPORTED_LOCALES).default("en"),
   CLEAR_MCP_RAW_GRAPHQL: z.string().optional(),
   CLEAR_MCP_WORKER: z.string().optional(),
+  CLEAR_MCP_FEEDBACK: z.string().optional(),
   CLEAR_MCP_LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
 });
 
@@ -60,7 +68,7 @@ export class ConfigError extends Error {
 }
 
 /**
- * Parse the six `CLEAR_*` environment variables into a `Config`. Missing
+ * Parse the seven `CLEAR_*` environment variables into a `Config`. Missing
  * required variables are reported together, by name, so a Consumer's MCP
  * config can be fixed in one pass. Empty strings count as missing (required)
  * or unset (optional).
@@ -94,6 +102,8 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
     rawGraphql: e.CLEAR_MCP_RAW_GRAPHQL === "1",
     // Same rule: only the literal "1" turns the Worker tools on.
     worker: e.CLEAR_MCP_WORKER === "1",
+    // And the same for the Feedback tools.
+    feedback: e.CLEAR_MCP_FEEDBACK === "1",
     logLevel: e.CLEAR_MCP_LOG_LEVEL,
   };
 }

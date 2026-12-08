@@ -47,6 +47,7 @@ describe("clear_whoami", () => {
       locale: "en",
       escapeHatchEnabled: false,
       workerEnabled: false,
+      feedbackEnabled: false,
       apiUrl: "https://api.clear.test",
     });
     // The text block carries the same JSON.
@@ -81,6 +82,12 @@ describe("clear_whoami", () => {
     seam = await connect({ env: { CLEAR_MCP_WORKER: "1" }, fixtures: { ClearWhoami: { data: { me: ME, myTeams: [] } } } });
     const result = await seam.callTool("clear_whoami");
     expect(result.structuredContent).toMatchObject({ workerEnabled: true, escapeHatchEnabled: false });
+  });
+
+  it("reports feedbackEnabled when CLEAR_MCP_FEEDBACK=1", async () => {
+    seam = await connect({ env: { CLEAR_MCP_FEEDBACK: "1" }, fixtures: { ClearWhoami: { data: { me: ME, myTeams: [] } } } });
+    const result = await seam.callTool("clear_whoami");
+    expect(result.structuredContent).toMatchObject({ feedbackEnabled: true, workerEnabled: false });
   });
 
   it("relays an UNAUTHENTICATED GraphQL error as isError with the code preserved", async () => {

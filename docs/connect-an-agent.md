@@ -97,7 +97,8 @@ people outside CLEAR.
 - The key goes in the bot's secret store or environment, never in its repo, logs or prompts.
 - One clear-api user per bot. Revoke a bot by revoking its key in clear-api.
 - Never set `CLEAR_MCP_RAW_GRAPHQL` (the developer escape hatch) for a bot. Set
-  `CLEAR_MCP_WORKER` only for a Task Worker.
+  `CLEAR_MCP_WORKER` only for a Task Worker, and `CLEAR_MCP_FEEDBACK` only for a bot that reviews
+  user feedback with a `feedback:read` key.
 - Pin the npm version so that upgrades are deliberate, and upgrade the bot's inlined skill text
   with it.
 - The bot sees exactly what its user may see in clear-api. Choosing which tools to offer the

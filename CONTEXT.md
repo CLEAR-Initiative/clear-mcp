@@ -69,6 +69,14 @@ already rejected for an Event). Registered only when the process sets
 set by an **Install channel**. The only writes clear-mcp can send (ADR-0010).
 _Avoid_: mutation tools, write mode, admin tools
 
+**Feedback tool**:
+`clear_list_feedback`, the read of what users answered to "Was this helpful?" on events,
+signals and crises. Registered only when the process sets `CLEAR_MCP_FEEDBACK=1`; never a
+**Curated tool**, never in the **Tool library**, never set by an **Install channel**.
+clear-api serves it only to an `admin` **Caller** whose key holds the `feedback:read` scope.
+Read-only.
+_Avoid_: admin tools, feedback mode
+
 **Task Worker**:
 A process that claims Tasks from clear-api and completes them: the scheduled
 Claude Code routine running the `clear-impact-prior` skill (the web Worker), the routine

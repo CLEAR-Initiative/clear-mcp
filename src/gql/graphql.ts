@@ -30,6 +30,17 @@ export type AlertsPageInput = {
   from?: string | null | undefined;
   /** Hide isDummy events when false (default). */
   includeDummy?: boolean | null | undefined;
+  /**
+   * Whether rows whose severity is unknown (null) are included.
+   *
+   * Defaults to the behaviour of whichever filter is in use: **true** with a
+   * range, because asking for 3-5 is not a claim that the unknown ones fall
+   * outside it (and every existing caller relies on this); **false** with a
+   * list, because naming severity 4 and 5 should return severity 4 and 5. Set
+   * it explicitly for a strict range or a list that also surfaces unknowns.
+   * Without a severity filter it has no effect.
+   */
+  includeUnknownSeverity?: boolean | null | undefined;
   /** Page size — clamped to [1, 100]. Default 25. */
   limit?: number | null | undefined;
   /**
@@ -45,9 +56,26 @@ export type AlertsPageInput = {
   /** Zero-based row offset. Default 0. */
   offset?: number | null | undefined;
   orderBy?: AlertOrderBy | null | undefined;
-  /** Inclusive upper bound on event severity (1-5). */
+  /**
+   * Exact severities to match (1-5), e.g. [1, 5] for "only the mildest and
+   * the most severe". Mutually exclusive with `severityMin`/`severityMax` —
+   * passing a range AND a list is rejected rather than resolved by precedence.
+   * An empty list is no filter.
+   *
+   * Unlike a range, a list is LITERAL: it returns those severities and nothing
+   * else, so unknown-severity rows are excluded unless
+   * `includeUnknownSeverity` says otherwise.
+   */
+  severities?: Array<number> | null | undefined;
+  /**
+   * Inclusive upper bound on event severity (1-5). Mutually exclusive with
+   * `severities`.
+   */
   severityMax?: number | null | undefined;
-  /** Inclusive lower bound on event severity (1-5). */
+  /**
+   * Inclusive lower bound on event severity (1-5). Mutually exclusive with
+   * `severities`.
+   */
   severityMin?: number | null | undefined;
   status?: AlertStatus | null | undefined;
   /** Apply a team's location-scope filter to the underlying events. */
@@ -129,12 +157,34 @@ export type EntityStatsInput = {
   from?: string | null | undefined;
   groupBy?: StatsGroupBy | null | undefined;
   includeDummy?: boolean | null | undefined;
+  /**
+   * Whether rows whose severity is unknown (null) are included.
+   *
+   * Defaults to the behaviour of whichever filter is in use: **true** with a
+   * range, because asking for 3-5 is not a claim that the unknown ones fall
+   * outside it (and every existing caller relies on this); **false** with a
+   * list, because naming severity 4 and 5 should return severity 4 and 5. Set
+   * it explicitly for a strict range or a list that also surfaces unknowns.
+   * Without a severity filter it has no effect.
+   */
+  includeUnknownSeverity?: boolean | null | undefined;
   locationId?: string | null | undefined;
   /**
    * Like `locationId`, for several locations: keeps rows under any of
    * them or under `locationId`. An empty list is no filter.
    */
   locationIds?: Array<string> | null | undefined;
+  /**
+   * Exact severities to match (1-5), e.g. [1, 5] for "only the mildest and
+   * the most severe". Mutually exclusive with `severityMin`/`severityMax` —
+   * passing a range AND a list is rejected rather than resolved by precedence.
+   * An empty list is no filter.
+   *
+   * Unlike a range, a list is LITERAL: it returns those severities and nothing
+   * else, so unknown-severity rows are excluded unless
+   * `includeUnknownSeverity` says otherwise.
+   */
+  severities?: Array<number> | null | undefined;
   severityMax?: number | null | undefined;
   severityMin?: number | null | undefined;
   teamId?: string | null | undefined;
@@ -158,6 +208,17 @@ export type EventsPageInput = {
   /** Filter on event.firstSignalCreatedAt — inclusive. */
   from?: string | null | undefined;
   includeDummy?: boolean | null | undefined;
+  /**
+   * Whether rows whose severity is unknown (null) are included.
+   *
+   * Defaults to the behaviour of whichever filter is in use: **true** with a
+   * range, because asking for 3-5 is not a claim that the unknown ones fall
+   * outside it (and every existing caller relies on this); **false** with a
+   * list, because naming severity 4 and 5 should return severity 4 and 5. Set
+   * it explicitly for a strict range or a list that also surfaces unknowns.
+   * Without a severity filter it has no effect.
+   */
+  includeUnknownSeverity?: boolean | null | undefined;
   limit?: number | null | undefined;
   locationId?: string | null | undefined;
   /**
@@ -167,10 +228,46 @@ export type EventsPageInput = {
   locationIds?: Array<string> | null | undefined;
   offset?: number | null | undefined;
   orderBy?: EventOrderBy | null | undefined;
+  /**
+   * Exact severities to match (1-5), e.g. [1, 5] for "only the mildest and
+   * the most severe". Mutually exclusive with `severityMin`/`severityMax` —
+   * passing a range AND a list is rejected rather than resolved by precedence.
+   * An empty list is no filter.
+   *
+   * Unlike a range, a list is LITERAL: it returns those severities and nothing
+   * else, so unknown-severity rows are excluded unless
+   * `includeUnknownSeverity` says otherwise.
+   */
+  severities?: Array<number> | null | undefined;
   severityMax?: number | null | undefined;
   severityMin?: number | null | undefined;
   teamId?: string | null | undefined;
   to?: string | null | undefined;
+};
+
+/** What a piece of user feedback is about. */
+export type FeedbackTargetType =
+  | 'crisis'
+  | 'event'
+  | 'signal';
+
+/** Filters for the `feedbacks` list. Every field is optional. */
+export type FeedbacksPageInput = {
+  /** Only feedback created at or after this time. */
+  from?: string | null | undefined;
+  /** Page size. Default 25, at most 100. */
+  limit?: number | null | undefined;
+  offset?: number | null | undefined;
+  /** Highest rating to return, 1 to 5. The app stores 5 for "Helpful". */
+  ratingMax?: number | null | undefined;
+  /** Lowest rating to return, 1 to 5. The app stores 1 for "Issues". */
+  ratingMin?: number | null | undefined;
+  /** Only feedback about this kind of thing. */
+  targetType?: FeedbackTargetType | null | undefined;
+  /** Only feedback created at or before this time. */
+  to?: string | null | undefined;
+  /** Only feedback from this user. */
+  userId?: string | null | undefined;
 };
 
 /**
@@ -299,6 +396,17 @@ export type SignalsPageInput = {
   /** Filter on signal.publishedAt — inclusive. */
   from?: string | null | undefined;
   includeDummy?: boolean | null | undefined;
+  /**
+   * Whether rows whose severity is unknown (null) are included.
+   *
+   * Defaults to the behaviour of whichever filter is in use: **true** with a
+   * range, because asking for 3-5 is not a claim that the unknown ones fall
+   * outside it (and every existing caller relies on this); **false** with a
+   * list, because naming severity 4 and 5 should return severity 4 and 5. Set
+   * it explicitly for a strict range or a list that also surfaces unknowns.
+   * Without a severity filter it has no effect.
+   */
+  includeUnknownSeverity?: boolean | null | undefined;
   limit?: number | null | undefined;
   locationId?: string | null | undefined;
   /**
@@ -308,6 +416,17 @@ export type SignalsPageInput = {
   locationIds?: Array<string> | null | undefined;
   offset?: number | null | undefined;
   orderBy?: SignalOrderBy | null | undefined;
+  /**
+   * Exact severities to match (1-5), e.g. [1, 5] for "only the mildest and
+   * the most severe". Mutually exclusive with `severityMin`/`severityMax` —
+   * passing a range AND a list is rejected rather than resolved by precedence.
+   * An empty list is no filter.
+   *
+   * Unlike a range, a list is LITERAL: it returns those severities and nothing
+   * else, so unknown-severity rows are excluded unless
+   * `includeUnknownSeverity` says otherwise.
+   */
+  severities?: Array<number> | null | undefined;
   severityMax?: number | null | undefined;
   severityMin?: number | null | undefined;
   /** Restrict to signals whose source name is in this list (e.g. ["acled","gdacs"]). */
@@ -484,6 +603,13 @@ export type ClearListEventsQueryVariables = Exact<{
 
 
 export type ClearListEventsQuery = { eventsPage: { totalCount: number, hasMore: boolean, items: Array<{ id: string, severity: number | null, types: Array<string>, title: string | null, description: string | null, firstSignalCreatedAt: string, lastSignalCreatedAt: string, startedAt: string | null, originLocation: { id: string, name: string, level: number } | null, destinationLocation: { id: string, name: string, level: number } | null, generalLocation: { id: string, name: string, level: number } | null, signals: Array<{ id: string }> }> } };
+
+export type ClearListFeedbackQueryVariables = Exact<{
+  input?: FeedbacksPageInput | null | undefined;
+}>;
+
+
+export type ClearListFeedbackQuery = { feedbacks: { totalCount: number, hasMore: boolean, items: Array<{ id: string, createdAt: string, rating: number, text: string | null, targetType: FeedbackTargetType | null, targetId: string | null, user: { id: string, name: string }, event: { title: string | null } | null, signal: { title: string | null } | null, crisis: { title: string | null } | null }> } };
 
 export type ClearListFiguresQueryVariables = Exact<{
   reportId?: string | null | undefined;
@@ -1012,6 +1138,35 @@ export const ClearListEventsDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<ClearListEventsQuery, ClearListEventsQueryVariables>;
+export const ClearListFeedbackDocument = new TypedDocumentString(`
+    query ClearListFeedback($input: FeedbacksPageInput) {
+  feedbacks(input: $input) {
+    totalCount
+    hasMore
+    items {
+      id
+      createdAt
+      rating
+      text
+      targetType
+      targetId
+      user {
+        id
+        name
+      }
+      event {
+        title
+      }
+      signal {
+        title
+      }
+      crisis {
+        title
+      }
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<ClearListFeedbackQuery, ClearListFeedbackQueryVariables>;
 export const ClearListFiguresDocument = new TypedDocumentString(`
     query ClearListFigures($reportId: String, $locationIds: [String!], $eventTypes: [String!], $needSectors: [String!], $kinds: [String!], $timeRangeStart: DateTime, $timeRangeEnd: DateTime, $first: Int, $after: String) {
   reportFigures(
