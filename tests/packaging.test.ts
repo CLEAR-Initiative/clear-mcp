@@ -82,6 +82,8 @@ describe("install channels", () => {
       expect(config.env, channel).not.toHaveProperty("CLEAR_MCP_RAW_GRAPHQL");
       // Nor the Worker tools (ADR-0010): a Worker process sets that flag itself.
       expect(config.env, channel).not.toHaveProperty("CLEAR_MCP_WORKER");
+      // Nor the Feedback tool: it needs an admin key with `feedback:read`.
+      expect(config.env, channel).not.toHaveProperty("CLEAR_MCP_FEEDBACK");
     }
   });
 

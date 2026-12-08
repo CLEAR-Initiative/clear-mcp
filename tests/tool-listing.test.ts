@@ -36,6 +36,9 @@ export const WORKER_TOOLS = [
 /** The one Worker tool that writes nothing (V4): it keeps the read-only annotations. */
 const WORKER_READS = ["clear_rejected_case_urls"];
 
+/** The Feedback tools, registered only under CLEAR_MCP_FEEDBACK=1: reads of what users told CLEAR. */
+export const FEEDBACK_TOOLS = ["clear_list_feedback"];
+
 describe("tools/list", () => {
   let seam: Seam;
   afterEach(async () => {
@@ -75,6 +78,24 @@ describe("tools/list", () => {
     }
     expect(seam.logs.some((l) => String(l.msg).includes("Worker tools enabled"))).toBe(true);
     const { tools: library } = createLibrarySeam({ config: { worker: true } });
+    expect(library.map((t) => t.name)).toEqual(CURATED_TOOLS);
+  });
+
+  it("adds the Feedback tool, read-only, only when CLEAR_MCP_FEEDBACK=1 — and never to the library", async () => {
+    for (const value of ["true", "yes", "0", ""]) {
+      const s = await connect({ env: { CLEAR_MCP_FEEDBACK: value } });
+      expect((await s.client.listTools()).tools.map((t) => t.name), `CLEAR_MCP_FEEDBACK=${value}`).toEqual(CURATED_TOOLS);
+      await s.close();
+    }
+    seam = await connect({ env: { CLEAR_MCP_FEEDBACK: "1" } });
+    const { tools } = await seam.client.listTools();
+    expect(tools.map((t) => t.name)).toEqual([...CURATED_TOOLS, ...FEEDBACK_TOOLS]);
+    for (const t of tools) {
+      expect(t.annotations?.readOnlyHint, t.name).toBe(true);
+      expect(t.outputSchema, t.name).toBeDefined();
+    }
+    expect(seam.logs.some((l) => String(l.msg).includes("Feedback tools enabled"))).toBe(true);
+    const { tools: library } = createLibrarySeam({ config: { feedback: true } });
     expect(library.map((t) => t.name)).toEqual(CURATED_TOOLS);
   });
 

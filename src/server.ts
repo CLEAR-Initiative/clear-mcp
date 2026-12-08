@@ -11,6 +11,7 @@ import { THIRD_PARTY_CONTENT_RULE } from "./tools/shared.js";
 import { runTool, type ToolContext, type ToolDefinition } from "./tools/types.js";
 import { createUpstream, type FetchLike, type Upstream } from "./upstream.js";
 import { VERSION } from "./version.js";
+import { feedbackTools } from "./feedback.js";
 import { workerTools } from "./worker.js";
 
 export interface CreateServerOptions {
@@ -73,6 +74,10 @@ export function createServer(opts: CreateServerOptions): ClearMcpServer {
           ? " Worker tools (clear_claim_tasks, clear_heartbeat_task, clear_complete_task, " +
             "clear_fail_task, clear_rejected_case_urls) are enabled in this process: it may claim " +
             "and complete Tasks it holds, nothing else."
+          : "") +
+        (config.feedback
+          ? " The Feedback tool (clear_list_feedback) is enabled in this process: it reads what " +
+            "users told CLEAR about its output, and needs an admin key with the feedback:read scope."
           : ""),
     },
   );
@@ -96,6 +101,16 @@ export function createServer(opts: CreateServerOptions): ClearMcpServer {
   if (config.worker) {
     log.warn("Worker tools enabled (CLEAR_MCP_WORKER=1): this process can claim and complete Tasks");
     for (const tool of workerTools) {
+      registerCuratedTool(server, tool, { config, upstream, log });
+    }
+  }
+
+  // The Feedback tools read every user's feedback: a configuration choice for
+  // a process whose key holds clear-api's `feedback:read` scope on an admin
+  // account, never set by an install channel. clear-api is the real boundary.
+  if (config.feedback) {
+    log.warn("Feedback tools enabled (CLEAR_MCP_FEEDBACK=1): this process can read user feedback");
+    for (const tool of feedbackTools) {
       registerCuratedTool(server, tool, { config, upstream, log });
     }
   }

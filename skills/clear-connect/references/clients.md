@@ -28,7 +28,7 @@ claude plugin install clear-mcp@clear --config api_url=https://<clear-api> --con
 ```
 
 If you want the server only:
-`claude mcp add clear -e CLEAR_API_URL=https://<clear-api> -e CLEAR_API_KEY="$CLEAR_API_KEY" -- npx -y @clear-initiative/mcp@0.6.0`.
+`claude mcp add clear -e CLEAR_API_URL=https://<clear-api> -e CLEAR_API_KEY="$CLEAR_API_KEY" -- npx -y @clear-initiative/mcp@0.7.0`.
 
 ## Claude Desktop
 
@@ -42,7 +42,7 @@ If you want the server only:
   "mcpServers": {
     "clear": {
       "command": "npx",
-      "args": ["-y", "@clear-initiative/mcp@0.6.0"],
+      "args": ["-y", "@clear-initiative/mcp@0.7.0"],
       "env": {
         "CLEAR_API_URL": "https://<clear-api>",
         "CLEAR_API_KEY": "sk_live_…"
@@ -62,7 +62,7 @@ holds the key out of git.
 ```toml
 [mcp_servers.clear]
 command = "npx"
-args = ["-y", "@clear-initiative/mcp@0.6.0"]
+args = ["-y", "@clear-initiative/mcp@0.7.0"]
 env = { CLEAR_API_URL = "https://<clear-api>", CLEAR_API_KEY = "sk_live_…" }
 ```
 
@@ -75,7 +75,7 @@ from mcp.client.stdio import stdio_client
 
 CLEAR = StdioServerParameters(
     command="npx",
-    args=["-y", "@clear-initiative/mcp@0.6.0"],
+    args=["-y", "@clear-initiative/mcp@0.7.0"],
     env={
         "PATH": os.environ["PATH"],
         "HOME": os.environ["HOME"],
@@ -129,7 +129,7 @@ import { StdioClientTransport, getDefaultEnvironment } from "@modelcontextprotoc
 
 const transport = new StdioClientTransport({
   command: "npx",
-  args: ["-y", "@clear-initiative/mcp@0.6.0"],
+  args: ["-y", "@clear-initiative/mcp@0.7.0"],
   env: {
     ...getDefaultEnvironment(),
     CLEAR_API_URL: process.env.CLEAR_API_URL!,

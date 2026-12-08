@@ -26,11 +26,11 @@ install route, writes its config, runs the smoke test and reports back:
 Connect yourself to CLEAR's humanitarian data through the clear-mcp MCP server.
 
 Follow the clear-connect setup skill exactly. Fetch and read these first:
-- https://unpkg.com/@clear-initiative/mcp@0.6.0/skills/clear-connect/SKILL.md
-- https://unpkg.com/@clear-initiative/mcp@0.6.0/skills/clear-connect/references/clients.md
-- https://unpkg.com/@clear-initiative/mcp@0.6.0/skills/clear-connect/scripts/smoke.mjs  (the smoke test: save it and run it with node)
-The other skills it mentions are at https://unpkg.com/@clear-initiative/mcp@0.6.0/skills/<name>/SKILL.md.
-Use this one version everywhere: run the server as @clear-initiative/mcp@0.6.0, and run the smoke test against it with `-- npx -y @clear-initiative/mcp@0.6.0`.
+- https://unpkg.com/@clear-initiative/mcp@0.7.0/skills/clear-connect/SKILL.md
+- https://unpkg.com/@clear-initiative/mcp@0.7.0/skills/clear-connect/references/clients.md
+- https://unpkg.com/@clear-initiative/mcp@0.7.0/skills/clear-connect/scripts/smoke.mjs  (the smoke test: save it and run it with node)
+The other skills it mentions are at https://unpkg.com/@clear-initiative/mcp@0.7.0/skills/<name>/SKILL.md.
+Use this one version everywhere: run the server as @clear-initiative/mcp@0.7.0, and run the smoke test against it with `-- npx -y @clear-initiative/mcp@0.7.0`.
 
 CLEAR API URL: <clear-api URL>
 API key: read it from the CLEAR_API_KEY environment variable. Never print, log or commit it. If it is not set, stop and ask me to set it; do not ask me to paste it into this chat.
@@ -123,7 +123,7 @@ Windsurf, …):
 }
 ```
 
-Pin a version (`@clear-initiative/mcp@0.6.0`) if you want upgrades to be deliberate. This is also
+Pin a version (`@clear-initiative/mcp@0.7.0`) if you want upgrades to be deliberate. This is also
 the route for the developer [escape hatch](#developer-escape-hatch): add
 `-e CLEAR_MCP_RAW_GRAPHQL=1`. The plugin and the extension deliberately cannot switch it on.
 
@@ -142,6 +142,7 @@ them yourself.
 | `CLEAR_MCP_LOCALE` | no | `en` | Sent as `x-force-locale`; one of `en`, `ar`, `fr`, `es` |
 | `CLEAR_MCP_RAW_GRAPHQL` | no | unset | `1` enables the developer-only raw GraphQL escape hatch |
 | `CLEAR_MCP_WORKER` | no | unset | `1` registers the five Task Worker tools (claim, heartbeat, complete, fail, and the rejected-case-URL read) — for a Worker process only, see [Worker tools](#worker-tools) |
+| `CLEAR_MCP_FEEDBACK` | no | unset | `1` registers `clear_list_feedback`, the read of what users answered to "Was this helpful?" — needs an admin key with the `feedback:read` scope, see [Feedback tool](#feedback-tool) |
 | `CLEAR_MCP_LOG_LEVEL` | no | `info` | pino level; logs go to stderr only |
 
 Missing `CLEAR_API_URL` or `CLEAR_API_KEY` exits 1 with the variable named on stderr. An optional
@@ -295,6 +296,26 @@ analyst must accept — for the key itself, not only through these tools (ADR-00
 `clear-impact-prior` skill is the web Worker's procedure; `clear-place-research` is the place research
 Worker's. Never set the flag for an analyst's or developer's
 client; no install channel does. `clear_whoami` reports it as `workerEnabled`.
+
+### Feedback tool
+
+With `CLEAR_MCP_FEEDBACK=1` one more tool appears: `clear_list_feedback`. It lists what users
+answered to "Was this helpful?" on events, signals and crises, newest first, so an agent can review
+how CLEAR's output lands. It reads; it never writes.
+
+- **Filters:** a `from`/`to` window, `ratingMin`/`ratingMax` (5 is "Helpful", 1 is "Issues"),
+  `targetType` (`event`, `signal`, `crisis`), `userId`, and the usual `limit`/`offset`.
+- **Each item:** the rating, the ticked `reasons` (`not_relevant`, `already_known`, `wrong_area`,
+  `wrong_severity`, `inaccurate`), who gave it, `targetType` and `targetId`, and under `content`
+  the target's title and the person's comment. `content` is third-party text.
+- **Key:** clear-api serves feedback only to a caller with the `admin` role whose API key holds the
+  `feedback:read` scope ([clear-api ADR-0027](../clear-api/docs/adr/0027-api-key-scopes-narrow-the-role.md)).
+  Use a service account, not a person's key, and give the key `read` and `feedback:read`: it can
+  then read, and nothing else. With any other key the tool returns `FORBIDDEN` with
+  `subCode: MISSING_SCOPE` and a message that names the scope.
+
+No install channel sets the flag, and the tool is never part of the Tool library.
+`clear_whoami` reports it as `feedbackEnabled`.
 
 All Curated tools are read-only. Every result is JSON, both as a text block and as `structuredContent`.
 Failures come back as `isError: true` with `{ code, subCode?, message, upstreamUrl? }` preserved
