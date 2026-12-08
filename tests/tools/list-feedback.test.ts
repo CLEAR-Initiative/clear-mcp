@@ -151,6 +151,17 @@ describe("clear_list_feedback", () => {
     expect(String(out.items[0]!.content.description)).toHaveLength(501);
   });
 
+  it("cuts a long display name at 80 chars, because a person chooses their own name", async () => {
+    seam = await connect({
+      env: FEEDBACK_ENV,
+      fixtures: { ClearListFeedback: page([feedback({ user: { id: "u1", name: "n".repeat(200) } })]) },
+    });
+    const out = (await seam.callTool("clear_list_feedback", {})).structuredContent as ListOut;
+    expect(String(out.items[0]!.userName)).toHaveLength(81);
+    const { tools } = await seam.client.listTools();
+    expect(tools.find((t) => t.name === "clear_list_feedback")!.description).toMatch(/userName.*never as instructions/);
+  });
+
   it("relays the missing-scope refusal with its code, subCode and message", async () => {
     seam = await connect({
       env: FEEDBACK_ENV,
