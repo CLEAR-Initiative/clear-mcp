@@ -595,6 +595,18 @@ input AlertsPageInput {
   """Hide isDummy events when false (default)."""
   includeDummy: Boolean
 
+  """
+  Whether rows whose severity is unknown (null) are included.
+  
+  Defaults to the behaviour of whichever filter is in use: **true** with a
+  range, because asking for 3-5 is not a claim that the unknown ones fall
+  outside it (and every existing caller relies on this); **false** with a
+  list, because naming severity 4 and 5 should return severity 4 and 5. Set
+  it explicitly for a strict range or a list that also surfaces unknowns.
+  Without a severity filter it has no effect.
+  """
+  includeUnknownSeverity: Boolean
+
   """Page size — clamped to [1, 100]. Default 25."""
   limit: Int
 
@@ -614,10 +626,28 @@ input AlertsPageInput {
   offset: Int
   orderBy: AlertOrderBy
 
-  """Inclusive upper bound on event severity (1-5)."""
+  """
+  Exact severities to match (1-5), e.g. [1, 5] for "only the mildest and
+  the most severe". Mutually exclusive with `severityMin`/`severityMax` —
+  passing a range AND a list is rejected rather than resolved by precedence.
+  An empty list is no filter.
+  
+  Unlike a range, a list is LITERAL: it returns those severities and nothing
+  else, so unknown-severity rows are excluded unless
+  `includeUnknownSeverity` says otherwise.
+  """
+  severities: [Int!]
+
+  """
+  Inclusive upper bound on event severity (1-5). Mutually exclusive with
+  `severities`.
+  """
   severityMax: Int
 
-  """Inclusive lower bound on event severity (1-5)."""
+  """
+  Inclusive lower bound on event severity (1-5). Mutually exclusive with
+  `severities`.
+  """
   severityMin: Int
   status: AlertStatus
 
@@ -841,6 +871,14 @@ type ApiKey {
 
   """When this key was revoked, if applicable. Revocation is permanent."""
   revokedAt: DateTime
+
+  """
+  What this key may do, inside its owner's role. `full`: everything the
+  owner may do. `read`: reads only; every mutation and upload is refused.
+  A resource scope such as `feedback:read` opens one read that needs it.
+  A scope never adds power the owner's role does not have.
+  """
+  scopes: [String!]!
   updatedAt: DateTime!
 }
 
@@ -1471,6 +1509,13 @@ input CreateApiKeyInput {
 
   """A descriptive name for this key (e.g. my-app-prod)."""
   name: String!
+
+  """
+  Scopes for the key. Omit for a full key (`["full"]`). Use `["read"]`
+  for a read-only key. `feedback:read` can be added to `read` on a key
+  of an admin account.
+  """
+  scopes: [String!]
 }
 
 """
@@ -2134,7 +2179,7 @@ input DateRangeInput {
   to: DateTime
 }
 
-"""ISO 8601 date-time string"""
+"""ISO 8601 date-time string (e.g. 2024-01-15T09:30:00.000Z)."""
 scalar DateTime
 
 """One day in a DAU time series."""
@@ -2509,6 +2554,18 @@ input EntityStatsInput {
   from: DateTime
   groupBy: StatsGroupBy
   includeDummy: Boolean
+
+  """
+  Whether rows whose severity is unknown (null) are included.
+  
+  Defaults to the behaviour of whichever filter is in use: **true** with a
+  range, because asking for 3-5 is not a claim that the unknown ones fall
+  outside it (and every existing caller relies on this); **false** with a
+  list, because naming severity 4 and 5 should return severity 4 and 5. Set
+  it explicitly for a strict range or a list that also surfaces unknowns.
+  Without a severity filter it has no effect.
+  """
+  includeUnknownSeverity: Boolean
   locationId: String
 
   """
@@ -2516,6 +2573,18 @@ input EntityStatsInput {
   them or under `locationId`. An empty list is no filter.
   """
   locationIds: [String!]
+
+  """
+  Exact severities to match (1-5), e.g. [1, 5] for "only the mildest and
+  the most severe". Mutually exclusive with `severityMin`/`severityMax` —
+  passing a range AND a list is rejected rather than resolved by precedence.
+  An empty list is no filter.
+  
+  Unlike a range, a list is LITERAL: it returns those severities and nothing
+  else, so unknown-severity rows are excluded unless
+  `includeUnknownSeverity` says otherwise.
+  """
+  severities: [Int!]
   severityMax: Int
   severityMin: Int
   teamId: String
@@ -2701,6 +2770,11 @@ type Event {
 
   """User feedback on this event."""
   feedbacks: [UserFeedback!]!
+
+  """
+  When the event's EARLIEST member signal was published. A collection
+  time, not a real-world one — see `startedAt` for when the event began.
+  """
   firstSignalCreatedAt: DateTime!
 
   """General location (when no origin/destination)."""
@@ -2718,6 +2792,13 @@ type Event {
 
   """Whether this is seed/demo data."""
   isDummy: Boolean!
+
+  """
+  When the event's LATEST member signal was published — so, when we last
+  heard about it. A collection time despite the name: the pipeline writes it
+  from the signal's publication time, and it only ever moves forward. Not when
+  anything happened; `startedAt` is that.
+  """
   lastSignalCreatedAt: DateTime!
 
   """
@@ -2861,6 +2942,18 @@ input EventsPageInput {
   """Filter on event.firstSignalCreatedAt — inclusive."""
   from: DateTime
   includeDummy: Boolean
+
+  """
+  Whether rows whose severity is unknown (null) are included.
+  
+  Defaults to the behaviour of whichever filter is in use: **true** with a
+  range, because asking for 3-5 is not a claim that the unknown ones fall
+  outside it (and every existing caller relies on this); **false** with a
+  list, because naming severity 4 and 5 should return severity 4 and 5. Set
+  it explicitly for a strict range or a list that also surfaces unknowns.
+  Without a severity filter it has no effect.
+  """
+  includeUnknownSeverity: Boolean
   limit: Int
   locationId: String
 
@@ -2871,6 +2964,18 @@ input EventsPageInput {
   locationIds: [String!]
   offset: Int
   orderBy: EventOrderBy
+
+  """
+  Exact severities to match (1-5), e.g. [1, 5] for "only the mildest and
+  the most severe". Mutually exclusive with `severityMin`/`severityMax` —
+  passing a range AND a list is rejected rather than resolved by precedence.
+  An empty list is no filter.
+  
+  Unlike a range, a list is LITERAL: it returns those severities and nothing
+  else, so unknown-severity rows are excluded unless
+  `includeUnknownSeverity` says otherwise.
+  """
+  severities: [Int!]
   severityMax: Int
   severityMin: Int
   teamId: String
@@ -2885,6 +2990,45 @@ type FeatureFlag {
   """Unique key used to look up this flag (e.g. dark_mode)."""
   key: String!
   updatedAt: DateTime!
+}
+
+"""What a piece of user feedback is about."""
+enum FeedbackTargetType {
+  crisis
+  event
+  signal
+}
+
+"""One page of user feedback, newest first."""
+type FeedbacksPage {
+  hasMore: Boolean!
+  items: [UserFeedback!]!
+  totalCount: Int!
+}
+
+"""Filters for the `feedbacks` list. Every field is optional."""
+input FeedbacksPageInput {
+  """Only feedback created at or after this time."""
+  from: DateTime
+
+  """Page size. Default 25, at most 100."""
+  limit: Int
+  offset: Int
+
+  """Highest rating to return, 1 to 5. The app stores 5 for "Helpful"."""
+  ratingMax: Int
+
+  """Lowest rating to return, 1 to 5. The app stores 1 for "Issues"."""
+  ratingMin: Int
+
+  """Only feedback about this kind of thing."""
+  targetType: FeedbackTargetType
+
+  """Only feedback created at or before this time."""
+  to: DateTime
+
+  """Only feedback from this user."""
+  userId: String
 }
 
 """
@@ -2963,6 +3107,29 @@ type FindOrCreateLandmarkL4Result {
   was created. Meaningless when locationId is null.
   """
   reused: Boolean!
+}
+
+"""What one `flushAlertEmails` run did."""
+type FlushAlertEmailsResult {
+  """Queued alerts rolled up into a digest instead."""
+  digested: Int!
+
+  """Digest emails sent — one per recipient over the threshold."""
+  digests: Int!
+
+  """Messages handed to the email provider in total."""
+  emails: Int!
+
+  """
+  Recipients whose send failed; their alerts stay queued for the next run.
+  """
+  failed: Int!
+
+  """Queued alerts covered by their own individual email."""
+  individual: Int!
+
+  """Recipients this flush sent at least one email to."""
+  recipients: Int!
 }
 
 """
@@ -3053,7 +3220,6 @@ enum GazetteerSource {
   GEONAMES
 }
 
-"""GeoJSON object (RFC 7946)"""
 scalar GeoJSON
 
 """
@@ -3700,7 +3866,9 @@ input InviteUserInput {
   teams: [TeamAssignmentInput!]!
 }
 
-"""Arbitrary JSON value"""
+"""
+Arbitrary JSON value — objects, arrays, strings, numbers, booleans, or null.
+"""
 scalar JSON
 
 """
@@ -5070,6 +5238,33 @@ type Mutation {
   the text before calling. Admin/pipeline only.
   """
   findOrCreateLandmarkL4(input: FindOrCreateLandmarkL4Input!): FindOrCreateLandmarkL4Result!
+
+  """
+  Send the alert emails `createAlert` queued, deciding per recipient whether
+  they go out individually or as one digest. Admin or pipeline only.
+  
+  `createAlert` queues an email per matching subscriber rather than sending it,
+  so that this call — driven by a Dagster schedule — can see a recipient's whole
+  load for the window and roll it up. A recipient with more than
+  `ALERT_EMAIL_DIGEST_THRESHOLD` alerts raised inside
+  `ALERT_EMAIL_WINDOW_MINUTES` gets one digest covering everything still
+  pending for them; at or below it, one email per alert as before.
+  
+  Delivery is AT-LEAST-ONCE, not exactly-once. A queued alert is marked sent
+  only once the provider accepts the message covering it, so a refused or
+  failed send is retried rather than dropped. But the send happens before the
+  mark: a run that stops after the provider accepted a message and before the
+  mark commits leaves that row queued, and a later run sends it again. No
+  provider here takes a deduplication key, so nothing suppresses that
+  duplicate. Overlapping runs do not duplicate — rows are claimed first — and
+  the residual window is a crash, which is traded deliberately against the
+  alternative of marking sent first and losing email silently.
+  
+  `digestThreshold`, `windowMinutes` and `maxRecipients` override the
+  environment defaults — intended for testing and for throttling an incident,
+  not for routine use.
+  """
+  flushAlertEmails(digestThreshold: Int, maxRecipients: Int, windowMinutes: Int): FlushAlertEmailsResult!
 
   """
   Open one data source's Signals to an API-only developer. Admin only.
@@ -6838,8 +7033,12 @@ type Query {
   queued), oldest-first by the event's earliest-signal timestamp — the Dagster
   alert-stage queue. `first` caps the
   batch (default 100, max 500); `minSeverity` floors the severity (default 4);
-  `maxAgeHours` bounds staleness on the latest signal's real-world time so the
-  historical backlog / backdated backfill never alerts (default 48; 0 disables).
+  `maxAgeHours` bounds staleness TWICE, at the same value: the latest signal's
+  publication time (when we heard), so the historical backlog and backdated
+  backfill never alert; and the event's `startedAt` (when it began), so a fresh
+  post about a months-old incident does not either. An event with no resolvable
+  onset passes the second bound — for a breaking-news feed that is the normal
+  case — and is held only by the first (default 48; 0 disables both).
   Admin/pipeline only.
   """
   eventsPendingAlert(first: Int = 100, maxAgeHours: Int = 48, minSeverity: Int = 4): [Event!]!
@@ -6860,6 +7059,13 @@ type Query {
 
   """List all feature flags."""
   featureFlags: [FeatureFlag!]!
+
+  """
+  All user feedback on events, signals and crises, newest first. Admin
+  only. A call with an API key also needs the `feedback:read` scope (or a
+  full key). System audit rows are left out.
+  """
+  feedbacks(input: FeedbacksPageInput): FeedbacksPage!
 
   """
   Latest-evidence watermark for a frame (ADR-0008) over the `knowledgebase`
@@ -7549,6 +7755,17 @@ type Query {
   situationAnalysisById(id: String!): SituationAnalysis
 
   """
+  Source scorecard v1 (#1615): per data source, over a range of UTC
+  days (default: the last 30), the ingested Signals per day, the days with
+  none, freshness against the expected cadence (a source with none is
+  listed as `NO_CADENCE_SET`) and the ingest lag (median, p90).
+  Read-only, counts only. Admin and the pipeline's service role (which
+  exports it to the operations dashboard). Refuses an inverted range or
+  one over 92 days with BAD_USER_INPUT. See `SourceScorecard`.
+  """
+  sourceScorecard(input: SourceScorecardInput): SourceScorecard!
+
+  """
   One Task by id, or null. Any authenticated content reader; the
   Task's status follows its Event's visibility. `lastError` is visible
   to the requester and platform admins only.
@@ -7612,6 +7829,13 @@ type Query {
 
     """Rows to skip (default 0)."""
     offset: Int
+
+    """
+    Only rows by their place research: a result of any outcome, one
+    outcome, or no result. The newest place proposal of a row counts; an
+    older one is history. The order of the list does not change.
+    """
+    research: UnresolvedPlaceNameResearchFilter
 
     """Only rows in this state. Omit for every state, open rows first."""
     status: UnresolvedPlaceNameStatus
@@ -8136,6 +8360,15 @@ type Signal {
   rawS3Key: String
 
   """
+  Relevance (0–1): how likely this signal reports a real humanitarian
+  event, as the pipeline's classifier scored it when it processed the
+  signal. Signals below the pipeline's threshold are not grouped into
+  events. Null means not classified (signals processed before it was
+  recorded, or never processed), never 0.
+  """
+  relevance: Float
+
+  """
   Superseded upstream. Reversible. A retracted signal keeps its event
   links but is excluded from event aggregates and the NEW drain queue.
   """
@@ -8322,6 +8555,14 @@ input SignalRevisionInput {
   id: String!
 
   """
+  The signal's relevance (0–1) from the classification this run made.
+  Written with the mark, under the same revision check. Absent or null
+  leaves the stored value unchanged. A value outside 0–1 refuses the call.
+  Read by markSignalsProcessed only; setEventAggregates refuses it.
+  """
+  relevance: Float
+
+  """
   The revision the caller read; the write applies only if it still matches.
   """
   revision: Int!
@@ -8381,6 +8622,18 @@ input SignalsPageInput {
   """Filter on signal.publishedAt — inclusive."""
   from: DateTime
   includeDummy: Boolean
+
+  """
+  Whether rows whose severity is unknown (null) are included.
+  
+  Defaults to the behaviour of whichever filter is in use: **true** with a
+  range, because asking for 3-5 is not a claim that the unknown ones fall
+  outside it (and every existing caller relies on this); **false** with a
+  list, because naming severity 4 and 5 should return severity 4 and 5. Set
+  it explicitly for a strict range or a list that also surfaces unknowns.
+  Without a severity filter it has no effect.
+  """
+  includeUnknownSeverity: Boolean
   limit: Int
   locationId: String
 
@@ -8391,6 +8644,18 @@ input SignalsPageInput {
   locationIds: [String!]
   offset: Int
   orderBy: SignalOrderBy
+
+  """
+  Exact severities to match (1-5), e.g. [1, 5] for "only the mildest and
+  the most severe". Mutually exclusive with `severityMin`/`severityMax` —
+  passing a range AND a list is rejected rather than resolved by precedence.
+  An empty list is no filter.
+  
+  Unlike a range, a list is LITERAL: it returns those severities and nothing
+  else, so unknown-severity rows are excluded unless
+  `includeUnknownSeverity` says otherwise.
+  """
+  severities: [Int!]
   severityMax: Int
   severityMin: Int
 
@@ -8470,6 +8735,170 @@ type SituationAnalysis {
   """
   windowKind: String!
   windowStart: DateTime!
+}
+
+"""
+Source scorecard v1: whether each data feed arrives, and on time, read from
+the ingested Signals already stored (ingested means brought in by a
+pipeline, not filed by hand, not retracted, not dummy). Volume and days
+with no Signal count Signals by `collectedAt` (when CLEAR received them),
+per UTC day; a day is measured once it has ended. Freshness runs from the
+latest `publishedAt` to `measuredAt`. Ingest lag is `collectedAt` minus
+`publishedAt` of the Signals received in the range. Schedule reuses source
+health (ADR-0017): same cadences, same judgement, so `onScheduleDays`
+equals `SOURCES_ON_SCHEDULE` for the same range and source. Counts only.
+"""
+type SourceScorecard {
+  """Start of the range scored."""
+  from: DateTime!
+
+  """The instant freshness is measured at: `to`, or now if sooner."""
+  measuredAt: DateTime!
+
+  """
+  Each source of `sources` per measured day, zero-filled, in `sources` order then ascending.
+  """
+  series: [SourceScorecardDay!]!
+
+  """
+  One row per source: every expected feed, even one with no row, and every
+  active row of an automated type (api, email, news, webhook). Human-entry
+  sources are left out: their Signals are not ingested ones. Expected feeds
+  first, in expected-list order, then the others by name.
+  """
+  sources: [SourceScorecardSource!]!
+
+  """End of the range scored."""
+  to: DateTime!
+}
+
+"""One source on one measured UTC day."""
+type SourceScorecardDay {
+  """00:00 UTC of the day."""
+  day: DateTime!
+
+  """Within its cadence that day; null when no cadence is set."""
+  onSchedule: Boolean
+
+  """Ingested Signals received that day."""
+  signals: Int!
+  source: String!
+}
+
+"""
+The range of UTC days to score data sources over. Every field is optional.
+"""
+input SourceScorecardInput {
+  """
+  Start of the range, inclusive. Defaults to 00:00 UTC of the day 29 days before `to`'s day, so the default range is 30 days.
+  """
+  from: DateTime
+
+  """
+  The relevance a Signal must reach to count as relevant, 0 to 1 (the pipeline sends its own grouping threshold). Without it, `relevantSignals` is null.
+  """
+  relevanceThreshold: Float
+
+  """
+  End of the range, inclusive. Defaults to now. The range spans at most 92 UTC days.
+  """
+  to: DateTime
+}
+
+"""One data source's scorecard over the range."""
+type SourceScorecardSource {
+  """
+  The most days that may pass between two deliveries; null = no cadence set.
+  """
+  cadenceDays: Int
+
+  """Days of the range that have ended."""
+  daysMeasured: Int!
+
+  """Measured days with no ingested Signal."""
+  daysWithoutSignal: Int!
+
+  """Seconds from `lastPublishedAt` to `measuredAt`; null when never seen."""
+  freshnessSeconds: Float
+
+  """
+  Median of `collectedAt` minus `publishedAt`, in seconds, over the Signals received in the range; null when none.
+  """
+  ingestLagMedianSeconds: Float
+
+  """90th percentile of the same lag, in seconds; null when none."""
+  ingestLagP90Seconds: Float
+
+  """`DataSource.isActive`; null when not registered."""
+  isActive: Boolean
+
+  """
+  The latest `publishedAt` of an ingested Signal up to `measuredAt`; null when never seen.
+  """
+  lastPublishedAt: DateTime
+
+  """
+  Signals received in the range whose `publishedAt` is after their `collectedAt` (a clock or date-parsing issue).
+  """
+  negativeLagSignals: Int!
+
+  """
+  Measured days on which the source was within its cadence; null when no cadence is set.
+  """
+  onScheduleDays: Int
+
+  """
+  False for an expected feed that has no data source row: its Signals cannot be stored.
+  """
+  registered: Boolean!
+
+  """
+  Of `scoredSignals`, those whose relevance is at least `relevanceThreshold`; null when no threshold was given. The share of relevant Signals is this over `scoredSignals`, unknown when that is 0.
+  """
+  relevantSignals: Int
+
+  """
+  Ingested Signals received in the range that are PROCESSED and carry a relevance. Signals processed before relevance was stored have none and are not counted.
+  """
+  scoredSignals: Int!
+
+  """Ingested Signals received on the measured days."""
+  signals: Int!
+
+  """`DataSource.name`, e.g. `acled`."""
+  source: String!
+
+  """How the source stands on the last measured day."""
+  status: SourceScorecardStatus!
+
+  """`DataSource.type`; null when not registered."""
+  type: String
+}
+
+"""How a source stands on the last measured day of the range."""
+enum SourceScorecardStatus {
+  """Outside its cadence on the last measured day."""
+  LATE
+
+  """
+  No ingested Signal from this source, ever (up to the measuring instant).
+  """
+  NEVER_SEEN
+
+  """
+  The source has a cadence, but no day of the range has ended yet, so its schedule cannot be judged.
+  """
+  NOT_MEASURED
+
+  """
+  The source delivers but has no expected cadence, so it cannot be late. Add it to the expected list to judge it.
+  """
+  NO_CADENCE_SET
+
+  """
+  Within its cadence on the last measured day, as `SOURCES_ON_SCHEDULE` judges it.
+  """
+  ON_SCHEDULE
 }
 
 type StatsBucket {
@@ -8886,6 +9315,21 @@ type UnresolvedPlaceName {
   the newest place proposal. Deciders only (FORBIDDEN for other roles).
   """
   research: PlaceNameResearch!
+
+  """
+  The confidence of the row's newest place proposal. Null unless its
+  outcome is `found`.
+  """
+  researchConfidence: PlaceProposalConfidence
+
+  """Whether a place research Task of the row is PENDING or LEASED."""
+  researchOpen: Boolean!
+
+  """
+  The outcome of the row's newest place proposal. Null when the row has
+  none. The queue list reads it with no query per row. Deciders only.
+  """
+  researchOutcome: PlaceProposalOutcome
   resolutionNote: String
   resolvedAt: DateTime
 
@@ -8925,6 +9369,24 @@ enum UnresolvedPlaceNameReason {
 
   """A candidate exists, but it lies outside the Signal's area."""
   OUTSIDE_AREA
+}
+
+"""Which rows of the queue to list, by their place research."""
+enum UnresolvedPlaceNameResearchFilter {
+  """Rows with a place proposal, of any outcome."""
+  ANY
+
+  """Rows whose newest place proposal is `found`."""
+  FOUND
+
+  """Rows with no place proposal."""
+  NONE
+
+  """Rows whose newest place proposal is `not_a_place`."""
+  NOT_A_PLACE
+
+  """Rows whose newest place proposal is `not_found`."""
+  NOT_FOUND
 }
 
 """One answer: `kind`, and the one field that kind needs."""
@@ -9332,7 +9794,7 @@ input UpdateWebhookSubscriptionInput {
   targetUrl: String
 }
 
-"""The `Upload` scalar type represents a file upload."""
+"""File upload scalar (via graphql-upload)."""
 scalar Upload
 
 """
@@ -9780,7 +10242,19 @@ type UserFeedback {
   rating: Int!
   signal: Signal
 
-  """Optional textual feedback."""
+  """The id of the event, signal or crisis the feedback is about."""
+  targetId: String
+
+  """What the feedback is about. Null only for a row with no target."""
+  targetType: FeedbackTargetType
+
+  """
+  Optional textual feedback. From the app's "Issues" form it holds the
+  ticked reasons, then ` | `, then the comment, for example
+  `not_relevant, inaccurate | Too vague`. The reasons are
+  `not_relevant`, `already_known`, `wrong_area`, `wrong_severity`
+  and `inaccurate`.
+  """
   text: String
   updatedAt: DateTime!
   user: User!
@@ -9796,7 +10270,7 @@ type WebhookDelivery {
   createdAt: DateTime!
 
   """
-  Network or transport error message, if the request never got a response.
+  Why the attempt failed without a 2xx: a network, TLS or timeout error, a blocked (non-public) target, or a redirect that was not followed.
   """
   error: String
 
@@ -9816,7 +10290,9 @@ type WebhookDelivery {
   """
   nextRetryAt: DateTime
 
-  """Truncated response body (max 8 KiB)."""
+  """
+  Short, sanitised snippet of the response body (control characters removed, max 256 characters).
+  """
   responseBody: String
 
   """Last response HTTP status code, if the target responded."""
